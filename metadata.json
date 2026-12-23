@@ -1,0 +1,8 @@
+{
+  "name": "Remix Rouen Bay Night",
+  "description": "Épicerie de nuit et livraison express à Rouen et alentours, 7j/7 de 18h00 à 05h00 : alcools, champagnes, vins, bières, softs, snacks et essentiels.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

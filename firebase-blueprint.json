@@ -1,0 +1,225 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "Commande client passée sur Rouen Bay Night avec paiement à la livraison (CB TPE ou espèces). Contient des données personnelles strictement réservées à l'administrateur.",
+      "type": "object",
+      "properties": {
+        "orderNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 24,
+          "pattern": "^RBN-[0-9A-Z]{4,12}$",
+          "description": "Référence courte de la commande affichée au client."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "preparing", "delivering", "delivered", "cancelled"],
+          "description": "Statut de traitement de la commande."
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Nom complet du client."
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 32,
+          "description": "Numéro de téléphone mobile du client."
+        },
+        "address": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 240,
+          "description": "Adresse de livraison complète."
+        },
+        "intercom": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Digicode, étage ou instructions complémentaires."
+        },
+        "zoneId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identifiant de la zone de livraison Rouen Métropole."
+        },
+        "zoneName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100,
+          "description": "Libellé de la zone de livraison."
+        },
+        "eta": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Délai estimé affiché lors de la commande."
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["card_delivery", "cash"],
+          "description": "Mode de paiement à la livraison."
+        },
+        "cashChangeNote": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Indication optionnelle de monnaie à prévoir pour un paiement en espèces."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Sous-total TTC des articles en euros."
+        },
+        "deliveryFee": {
+          "type": "number",
+          "description": "Frais de livraison TTC en euros."
+        },
+        "total": {
+          "type": "number",
+          "description": "Total TTC à régler à la livraison en euros."
+        },
+        "itemCount": {
+          "type": "number",
+          "description": "Nombre total d'unités commandées."
+        },
+        "itemsSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Résumé compact des articles pour affichage rapide dans la file d'attente."
+        },
+        "hasAlcohol": {
+          "type": "boolean",
+          "description": "Indique si la commande contient au moins un produit alcoolisé."
+        },
+        "ageVerified": {
+          "type": "boolean",
+          "description": "Attestation client de majorité (18 ans révolus)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de création (utilisé pour le tri chronologique strict)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Horodatage serveur de dernière mise à jour."
+        }
+      },
+      "required": [
+        "orderNumber",
+        "status",
+        "customerName",
+        "phone",
+        "address",
+        "intercom",
+        "zoneId",
+        "zoneName",
+        "eta",
+        "paymentMethod",
+        "cashChangeNote",
+        "subtotal",
+        "deliveryFee",
+        "total",
+        "itemCount",
+        "itemsSummary",
+        "hasAlcohol",
+        "ageVerified",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrderItem": {
+      "title": "OrderItem",
+      "description": "Ligne produit individuelle associée à une commande.",
+      "type": "object",
+      "properties": {
+        "productId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identifiant du produit dans le catalogue."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180,
+          "description": "Nom du produit au moment de la commande."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "Catégorie principale du produit."
+        },
+        "unitLabel": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80,
+          "description": "Format ou contenance du produit."
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Prix unitaire TTC en euros."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Quantité commandée (1 à 20)."
+        },
+        "lineTotal": {
+          "type": "number",
+          "description": "Montant TTC de la ligne en euros."
+        }
+      },
+      "required": [
+        "productId",
+        "name",
+        "category",
+        "unitLabel",
+        "unitPrice",
+        "quantity",
+        "lineTotal"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Registre interne des administrateurs autorisés.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 180,
+          "description": "Adresse e-mail de l'administrateur."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "staff"],
+          "description": "Rôle attribué."
+        }
+      },
+      "required": ["email", "role"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "File chronologique des commandes clients (création publique strictement validée, lecture/mise à jour/suppression réservées à l'administrateur)."
+    },
+    "/orders/{orderId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/OrderItem" },
+      "description": "Sous-collection des lignes produits d'une commande (création atomique liée à la commande parente, lecture/suppression réservées à l'administrateur)."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Liste des administrateurs autorisés (lecture individuelle par soi-même, écriture interdite côté client)."
+    }
+  }
+}

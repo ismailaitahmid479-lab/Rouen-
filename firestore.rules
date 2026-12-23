@@ -1,0 +1,210 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Reusable hardened primitives ===
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerAdminEmail() {
+      return isVerifiedEmail() && request.auth.token.email == 'aitahmidi709@gmail.com';
+    }
+
+    function isAdmin() {
+      return isOwnerAdminEmail() || (
+        isVerifiedEmail() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['new', 'preparing', 'delivering', 'delivered', 'cancelled'];
+    }
+
+    function isValidOrder(data) {
+      let requiredKeys = [
+        'orderNumber',
+        'status',
+        'customerName',
+        'phone',
+        'address',
+        'intercom',
+        'zoneId',
+        'zoneName',
+        'eta',
+        'paymentMethod',
+        'cashChangeNote',
+        'subtotal',
+        'deliveryFee',
+        'total',
+        'itemCount',
+        'itemsSummary',
+        'hasAlcohol',
+        'ageVerified',
+        'createdAt',
+        'updatedAt'
+      ];
+
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(requiredKeys)
+        && data.orderNumber is string
+        && data.orderNumber.size() >= 4
+        && data.orderNumber.size() <= 24
+        && data.orderNumber.matches('^RBN-[0-9A-Z]{4,12}$')
+        && isValidOrderStatus(data.status)
+        && data.customerName is string
+        && data.customerName.size() >= 2
+        && data.customerName.size() <= 120
+        && data.phone is string
+        && data.phone.size() >= 6
+        && data.phone.size() <= 32
+        && data.address is string
+        && data.address.size() >= 5
+        && data.address.size() <= 240
+        && data.intercom is string
+        && data.intercom.size() <= 160
+        && data.zoneId is string
+        && data.zoneId.size() >= 2
+        && data.zoneId.size() <= 64
+        && data.zoneId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.zoneName is string
+        && data.zoneName.size() >= 2
+        && data.zoneName.size() <= 100
+        && data.eta is string
+        && data.eta.size() >= 2
+        && data.eta.size() <= 60
+        && data.paymentMethod in ['card_delivery', 'cash']
+        && data.cashChangeNote is string
+        && data.cashChangeNote.size() <= 100
+        && (data.subtotal is int || data.subtotal is float)
+        && data.subtotal > 0
+        && data.subtotal <= 5000
+        && (data.deliveryFee is int || data.deliveryFee is float)
+        && data.deliveryFee >= 0
+        && data.deliveryFee <= 100
+        && (data.total is int || data.total is float)
+        && data.total > 0
+        && data.total <= 5100
+        && data.total >= data.subtotal
+        && (data.total - (data.subtotal + data.deliveryFee)) <= 0.05
+        && ((data.subtotal + data.deliveryFee) - data.total) <= 0.05
+        && data.itemCount is int
+        && data.itemCount >= 1
+        && data.itemCount <= 200
+        && data.itemsSummary is string
+        && data.itemsSummary.size() >= 1
+        && data.itemsSummary.size() <= 500
+        && data.hasAlcohol is bool
+        && data.ageVerified is bool
+        && (!data.hasAlcohol || data.ageVerified == true)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(data) {
+      let requiredKeys = [
+        'productId',
+        'name',
+        'category',
+        'unitLabel',
+        'unitPrice',
+        'quantity',
+        'lineTotal'
+      ];
+
+      return data.keys().hasAll(requiredKeys)
+        && data.keys().hasOnly(requiredKeys)
+        && data.productId is string
+        && data.productId.size() >= 1
+        && data.productId.size() <= 128
+        && data.productId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 180
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 64
+        && data.unitLabel is string
+        && data.unitLabel.size() <= 80
+        && (data.unitPrice is int || data.unitPrice is float)
+        && data.unitPrice > 0
+        && data.unitPrice <= 2000
+        && data.quantity is int
+        && data.quantity >= 1
+        && data.quantity <= 20
+        && (data.lineTotal is int || data.lineTotal is float)
+        && data.lineTotal > 0
+        && data.lineTotal <= 40000
+        && (data.lineTotal - (data.unitPrice * data.quantity)) <= 0.05
+        && ((data.unitPrice * data.quantity) - data.lineTotal) <= 0.05;
+    }
+
+    // === Orders collection (PII protected: admin-only read/list/update/delete) ===
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isAdmin();
+      allow list: if isAdmin();
+
+      // Public storefront checkout creation with strict validation & server timestamps
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().status == 'new'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      // Action-based update strictly restricted to verified admin changing status & updatedAt
+      allow update: if isSignedIn()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && isAdmin()
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+      allow delete: if isValidId(orderId) && isAdmin();
+
+      // === Order items subcollection ===
+      match /items/{itemId} {
+        allow get: if isValidId(orderId) && isValidId(itemId) && isAdmin();
+        allow list: if isValidId(orderId) && isAdmin();
+
+        // Atomic creation guarantee: parent order must NOT exist before and MUST exist after with status 'new'
+        allow create: if isValidId(orderId)
+          && isValidId(itemId)
+          && isValidOrderItem(incoming())
+          && !exists(/databases/$(database)/documents/orders/$(orderId))
+          && existsAfter(/databases/$(database)/documents/orders/$(orderId))
+          && getAfter(/databases/$(database)/documents/orders/$(orderId)).data.status == 'new';
+
+        allow update: if false;
+        allow delete: if isValidId(orderId) && isValidId(itemId) && isAdmin();
+      }
+    }
+
+    // === Admins allowlist (read own record only; never client-writable) ===
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+  }
+}
